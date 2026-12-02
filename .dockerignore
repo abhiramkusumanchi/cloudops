@@ -1,0 +1,5 @@
+*
+!app/
+!app/server.js
+!app/index.html
+!Dockerfile

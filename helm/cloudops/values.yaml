@@ -1,0 +1,10 @@
+replicas: 2
+image:
+  repository: ghcr.io/abhiramkusumanchi/cloudops
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  cpu: 70

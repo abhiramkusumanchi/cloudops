@@ -1,0 +1,29 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cloudops
+  namespace: cloudops
+spec:
+  selector:
+    matchLabels:
+      app: cloudops
+  endpoints:
+    - port: http
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cloudops
+  namespace: cloudops
+spec:
+  groups:
+    - name: cloudops
+      rules:
+        - alert: CloudOpsTargetDown
+          expr: up{namespace="cloudops",service="cloudops"} == 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: CloudOps scrape target is unavailable

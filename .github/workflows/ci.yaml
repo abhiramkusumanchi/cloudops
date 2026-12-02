@@ -1,0 +1,46 @@
+name: CloudOps CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test app/server.test.js
+      - run: docker build -t cloudops:ci .
+      - run: |
+          docker run -d --name cloudops -p 127.0.0.1:8080:8080 cloudops:ci
+          curl --retry 10 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8080/healthz
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: cloudops:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: azure/setup-helm@v4
+      - run: helm lint helm/cloudops && helm template cloudops helm/cloudops
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -t ghcr.io/abhiramkusumanchi/cloudops:0.1.0 -t ghcr.io/abhiramkusumanchi/cloudops:"$GITHUB_SHA" .
+          docker push ghcr.io/abhiramkusumanchi/cloudops:0.1.0
+          docker push ghcr.io/abhiramkusumanchi/cloudops:"$GITHUB_SHA"
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
